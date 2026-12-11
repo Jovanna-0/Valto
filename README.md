@@ -2,6 +2,8 @@
 
 A web application allowing university student organizations to list reusable equipment in one shared catalog, prevent double-booking with automatic date-overlap checks, track borrow lifecycles (`Pending` → `Approved` → `Borrowed` → `Returned` + dynamic `Overdue` alerts), and log damage reports with photo evidence stored in Supabase Storage.
 
+**Live Demo:** [https://valto-uni.vercel.app](https://valto-uni.vercel.app)
+
 ---
 
 ## Tech Stack
@@ -75,21 +77,21 @@ New users registering via `/register` pick their campus organization from the dr
 
 ## Named Routes & Team Structure
 
-| Route Name | Method & URI | Controller Action |
-| --- | --- | --- |
-| `dashboard` | `GET /dashboard` | `DashboardController@index` |
-| `items.*` | Resource `/items` | `ItemController` (`index`, `create`, `store`, `show`, `edit`, `update`, `destroy`) |
-| `borrow-requests.my` | `GET /my-requests` | `BorrowRequestController@myRequests` |
-| `borrow-requests.incoming` | `GET /incoming-requests` | `BorrowRequestController@incoming` |
-| `borrow-requests.store` | `POST /items/{item}/borrow` | `BorrowRequestController@store` |
-| `borrow-requests.cancel` | `PATCH /borrow-requests/{borrowRequest}/cancel` | `BorrowRequestController@cancel` |
-| `borrow-requests.approve` | `PATCH /borrow-requests/{borrowRequest}/approve` | `BorrowRequestController@approve` |
-| `borrow-requests.reject` | `PATCH /borrow-requests/{borrowRequest}/reject` | `BorrowRequestController@reject` |
-| `borrow-requests.pickup` | `PATCH /borrow-requests/{borrowRequest}/pickup` | `BorrowRequestController@markPickedUp` |
-| `borrow-requests.return` | `PATCH /borrow-requests/{borrowRequest}/return` | `BorrowRequestController@confirmReturn` |
-| `damage-reports.index` | `GET /damage-reports` | `DamageReportController@index` |
-| `damage-reports.store` | `POST /damage-reports` | `DamageReportController@store` |
-| `damage-reports.resolve` | `PATCH /damage-reports/{damageReport}/resolve` | `DamageReportController@resolve` |
+| Route Name | Method & URI | Controller Action | Blade View |
+| --- | --- | --- | --- |
+| `dashboard` | `GET /dashboard` | `DashboardController@index` | `dashboard.blade.php` |
+| `items.*` | Resource `/items` | `ItemController` (`index`, `create`, `store`, `show`, `edit`, `update`, `destroy`) | `items/{index,create,show,edit}.blade.php` |
+| `borrow-requests.my` | `GET /my-requests` | `BorrowRequestController@myRequests` | `borrow-requests/my.blade.php` |
+| `borrow-requests.incoming` | `GET /incoming-requests` | `BorrowRequestController@incoming` | `borrow-requests/incoming.blade.php` |
+| `borrow-requests.store` | `POST /items/{item}/borrow` | `BorrowRequestController@store` | *(redirect)* |
+| `borrow-requests.cancel` | `PATCH /borrow-requests/{borrowRequest}/cancel` | `BorrowRequestController@cancel` | *(redirect)* |
+| `borrow-requests.approve` | `PATCH /borrow-requests/{borrowRequest}/approve` | `BorrowRequestController@approve` | *(redirect)* |
+| `borrow-requests.reject` | `PATCH /borrow-requests/{borrowRequest}/reject` | `BorrowRequestController@reject` | *(redirect)* |
+| `borrow-requests.pickup` | `PATCH /borrow-requests/{borrowRequest}/pickup` | `BorrowRequestController@markPickedUp` | *(redirect)* |
+| `borrow-requests.return` | `PATCH /borrow-requests/{borrowRequest}/return` | `BorrowRequestController@confirmReturn` | *(redirect)* |
+| `damage-reports.index` | `GET /damage-reports` | `DamageReportController@index` | `damage-reports/index.blade.php` |
+| `damage-reports.store` | `POST /damage-reports` | `DamageReportController@store` | *(redirect)* |
+| `damage-reports.resolve` | `PATCH /damage-reports/{damageReport}/resolve` | `DamageReportController@resolve` | *(redirect)* |
 
 ### Important Shared Rules
 - **Photo uploads:** Validate images with `max:3072` (3 MB max, safe under Vercel's 4.5 MB payload limit) and upload to Supabase via `Storage::disk('s3')->putFile(...)`.
