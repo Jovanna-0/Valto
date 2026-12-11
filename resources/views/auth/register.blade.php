@@ -16,6 +16,21 @@
             <x-input-error :messages="$errors->get('email')" class="mt-2" />
         </div>
 
+        <!-- Campus Organization -->
+        <div class="mt-4">
+            <x-input-label for="organization_id" :value="__('Organization')" />
+            <select id="organization_id" name="organization_id" required
+                class="block mt-1 w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm">
+                <option value="" disabled @selected(old('organization_id') === null)>{{ __('Select your organization') }}</option>
+                @foreach ($organizations as $organization)
+                    <option value="{{ $organization->id }}" @selected(old('organization_id') == $organization->id)>
+                        {{ $organization->name }}
+                    </option>
+                @endforeach
+            </select>
+            <x-input-error :messages="$errors->get('organization_id')" class="mt-2" />
+        </div>
+
         <!-- Password -->
         <div class="mt-4">
             <x-input-label for="password" :value="__('Password')" />
