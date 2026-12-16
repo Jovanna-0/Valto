@@ -5,22 +5,22 @@ namespace App\Policies;
 use App\Models\Item;
 use App\Models\User;
 
-// Access control rules for campus inventory items.
+// Permission checks for campus catalog items.
 class ItemPolicy
 {
-    // Any logged-in user can browse the campus catalog.
+    // Any signed-in user can view the catalog list.
     public function viewAny(User $user): bool
     {
         return true;
     }
 
-    // Any logged-in user can view an item's detail page.
+    // Any signed-in user can open an item detail page.
     public function view(User $user, Item $item): bool
     {
         return true;
     }
 
-    // Only users who are an admin of at least one organization can list new items.
+    // Only users who administer at least one organization can add new items.
     public function create(User $user): bool
     {
         return $user->adminOrganizationIds()->isNotEmpty();

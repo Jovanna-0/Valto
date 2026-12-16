@@ -14,11 +14,12 @@ use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-// Verifies Person 1's entire foundation: seeder, models, helpers, policies, dashboard, and auth routes.
+// Checks the base app setup: seeder, model helpers, policies, dashboard counts, register dropdown, and auth guards.
 class FoundationTest extends TestCase
 {
     use RefreshDatabase;
 
+    // Seed data creates all organizations, users, items, borrow requests, and damage reports.
     public function test_database_seeder_populates_all_tables_and_relationships(): void
     {
         $this->seed(DatabaseSeeder::class);
@@ -29,16 +30,17 @@ class FoundationTest extends TestCase
         $this->assertSame(4, BorrowRequest::count());
         $this->assertSame(2, DamageReport::count());
 
-        // Multi-org test user (member@himti.test belongs to both HIMTI and KMBD)
+        // Check that member@himti.test belongs to both HIMTI and KMBD.
         $multiOrgMember = User::where('email', 'member@himti.test')->firstOrFail();
         $this->assertSame(2, $multiOrgMember->organizations()->count());
     }
 
+    // Check isOverdue(), isBookable(), and blocksBorrowing() helper outputs.
     public function test_model_helpers_for_overdue_bookable_and_severity(): void
     {
         $this->seed(DatabaseSeeder::class);
 
-        // Overdue check: seeded Borrowed request ended 2 days ago
+        // The seeded borrowed request ended 2 days ago, so only it should be overdue.
         $borrowed = BorrowRequest::where('status', BorrowStatus::Borrowed)->firstOrFail();
         $returned = BorrowRequest::where('status', BorrowStatus::Returned)->firstOrFail();
         $pending = BorrowRequest::where('status', BorrowStatus::Pending)->firstOrFail();
@@ -47,18 +49,19 @@ class FoundationTest extends TestCase
         $this->assertFalse($returned->isOverdue());
         $this->assertFalse($pending->isOverdue());
 
-        // Bookable check: available & borrowed can be booked for future dates; maintenance & damaged cannot
+        // Available and borrowed items can be booked for future dates; maintenance and damaged items cannot.
         $this->assertTrue(Item::where('status', ItemStatus::Available)->firstOrFail()->isBookable());
         $this->assertTrue(Item::where('status', ItemStatus::Borrowed)->firstOrFail()->isBookable());
         $this->assertFalse(Item::where('status', ItemStatus::Maintenance)->firstOrFail()->isBookable());
         $this->assertFalse(Item::where('status', ItemStatus::Damaged)->firstOrFail()->isBookable());
 
-        // Damage severity auto-maintenance rule
+        // Moderate and severe damage block borrowing; minor does not.
         $this->assertFalse(DamageSeverity::Minor->blocksBorrowing());
         $this->assertTrue(DamageSeverity::Moderate->blocksBorrowing());
         $this->assertTrue(DamageSeverity::Severe->blocksBorrowing());
     }
 
+    // Only an item's owning org admin can edit or delete it.
     public function test_item_policy_enforces_owning_org_admin_only(): void
     {
         $this->seed(DatabaseSeeder::class);
@@ -73,17 +76,18 @@ class FoundationTest extends TestCase
         $this->assertTrue($himtiAdmin->can('update', $himtiItem));
         $this->assertTrue($himtiAdmin->can('delete', $himtiItem));
 
-        // Regular member cannot create/update/delete
+        // Regular members cannot manage items.
         $this->assertFalse($himtiMember->can('create', Item::class));
         $this->assertFalse($himtiMember->can('update', $himtiItem));
         $this->assertFalse($himtiMember->can('delete', $himtiItem));
 
-        // Admin of a DIFFERENT org cannot edit/delete HIMTI's item
+        // Admins from another org can create their own items, but cannot edit or delete HIMTI's item.
         $this->assertTrue($kmbdAdmin->can('create', Item::class));
         $this->assertFalse($kmbdAdmin->can('update', $himtiItem));
         $this->assertFalse($kmbdAdmin->can('delete', $himtiItem));
     }
 
+    // Only the owning org admin can approve/manage requests, and only the requester can cancel while pending.
     public function test_borrow_request_policy_enforces_approver_and_cancel_rules(): void
     {
         $this->seed(DatabaseSeeder::class);
@@ -93,27 +97,26 @@ class FoundationTest extends TestCase
         $kmbdMember = User::where('email', 'member@kmbd.test')->firstOrFail();
         $tfiscMember = User::where('email', 'member@tfisc.test')->firstOrFail();
 
-        // Seeded Pending request: KMBD member requesting HIMTI's projector
         $pendingRequest = BorrowRequest::where('status', BorrowStatus::Pending)->firstOrFail();
-        // Seeded Approved request: TFISC member borrowing HIMTI's PA system
         $approvedRequest = BorrowRequest::where('status', BorrowStatus::Approved)->firstOrFail();
 
-        // Only owning org's admin (HIMTI Admin) can approve/reject/pickup/return
+        // HIMTI admin owns the requested items, so all four admin actions are allowed.
         $this->assertTrue($himtiAdmin->can('approve', $pendingRequest));
         $this->assertTrue($himtiAdmin->can('reject', $pendingRequest));
         $this->assertTrue($himtiAdmin->can('markPickedUp', $approvedRequest));
         $this->assertTrue($himtiAdmin->can('confirmReturn', $approvedRequest));
 
-        // Other org's admin & borrowers cannot approve
+        // Other org admins and members cannot approve.
         $this->assertFalse($kmbdAdmin->can('approve', $pendingRequest));
         $this->assertFalse($kmbdMember->can('approve', $pendingRequest));
 
-        // Borrower can cancel their own pending request, but not someone else's or an already-approved one
+        // Only the original borrower can cancel, and only while still pending.
         $this->assertTrue($kmbdMember->can('cancel', $pendingRequest));
         $this->assertFalse($tfiscMember->can('cancel', $pendingRequest));
         $this->assertFalse($tfiscMember->can('cancel', $approvedRequest));
     }
 
+    // Only the item owner's org admin can resolve a damage report.
     public function test_damage_report_policy_enforces_owning_org_admin_resolution(): void
     {
         $this->seed(DatabaseSeeder::class);
@@ -122,7 +125,6 @@ class FoundationTest extends TestCase
         $kmbdAdmin = User::where('email', 'admin@kmbd.test')->firstOrFail();
         $kmbdMember = User::where('email', 'member@kmbd.test')->firstOrFail();
 
-        // Seeded Moderate report on KMBD's Wireless Microphone Pair
         $kmbdReport = DamageReport::where('severity', DamageSeverity::Moderate)->firstOrFail();
 
         $this->assertTrue($kmbdMember->can('create', DamageReport::class));
@@ -131,6 +133,7 @@ class FoundationTest extends TestCase
         $this->assertFalse($himtiAdmin->can('resolve', $kmbdReport));
     }
 
+    // The register page displays all seeded campus organizations in its dropdown.
     public function test_register_page_lists_seeded_organizations(): void
     {
         $this->seed(DatabaseSeeder::class);
@@ -143,6 +146,7 @@ class FoundationTest extends TestCase
         $response->assertSee('TFISC');
     }
 
+    // Dashboard passes the right summary counts for both an org admin and a regular member.
     public function test_dashboard_returns_summary_counts_for_admin_and_member(): void
     {
         $this->seed(DatabaseSeeder::class);
@@ -150,7 +154,7 @@ class FoundationTest extends TestCase
         $himtiAdmin = User::where('email', 'admin@himti.test')->firstOrFail();
         $kmbdMember = User::where('email', 'member@kmbd.test')->firstOrFail();
 
-        // HIMTI Admin sees 5 available items, 1 pending approval for HIMTI, 0 personal active borrowings, 2 open damage reports
+        // HIMTI admin sees 5 available items, 1 pending approval, 0 personal borrowings, and 2 open damage reports.
         $this->actingAs($himtiAdmin)
             ->get(route('dashboard'))
             ->assertOk()
@@ -159,7 +163,7 @@ class FoundationTest extends TestCase
             ->assertViewHas('activeBorrowingsCount', 0)
             ->assertViewHas('openDamageReportsCount', 2);
 
-        // KMBD Member sees 0 pending approvals (not an admin) and 1 active borrowing (walkie-talkies)
+        // KMBD member is not an admin (0 pending approvals) and has 1 active borrowed item.
         $this->actingAs($kmbdMember)
             ->get(route('dashboard'))
             ->assertOk()
@@ -167,6 +171,7 @@ class FoundationTest extends TestCase
             ->assertViewHas('activeBorrowingsCount', 1);
     }
 
+    // Guests trying to visit app pages are redirected to login.
     public function test_core_routes_require_authentication(): void
     {
         $this->get(route('items.index'))->assertRedirect(route('login'));
