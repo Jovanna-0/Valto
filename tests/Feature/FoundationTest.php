@@ -158,17 +158,30 @@ class FoundationTest extends TestCase
         $this->actingAs($himtiAdmin)
             ->get(route('dashboard'))
             ->assertOk()
+            ->assertSee('Pending approvals')
+            ->assertSee('HIMTI')
+            ->assertViewHas('isOrgAdmin', true)
             ->assertViewHas('availableItemsCount', 5)
             ->assertViewHas('pendingApprovalsCount', 1)
             ->assertViewHas('activeBorrowingsCount', 0)
             ->assertViewHas('openDamageReportsCount', 2);
 
-        // KMBD member is not an admin (0 pending approvals) and has 1 active borrowed item.
+        // KMBD member is not an admin (pending approvals card is hidden) and has 1 active borrowed item.
         $this->actingAs($kmbdMember)
             ->get(route('dashboard'))
             ->assertOk()
+            ->assertDontSee('Pending approvals')
+            ->assertSee('KMBD')
+            ->assertViewHas('isOrgAdmin', false)
             ->assertViewHas('pendingApprovalsCount', 0)
             ->assertViewHas('activeBorrowingsCount', 1);
+
+        // Quick-reporting damage from an item page pre-selects that item on the damage reports page.
+        $item = Item::firstOrFail();
+        $this->actingAs($kmbdMember)
+            ->get(route('damage-reports.index', ['item_id' => $item->id]))
+            ->assertOk()
+            ->assertViewHas('preselectedItemId', $item->id);
     }
 
     // Guests trying to visit app pages are redirected to login.

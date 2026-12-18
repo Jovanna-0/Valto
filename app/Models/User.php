@@ -59,15 +59,15 @@ class User extends Authenticatable
         return $this->hasMany(DamageReport::class, 'reported_by');
     }
 
+    // Cached admin organization IDs for the current request to avoid N+1 policy queries.
+    private ?Collection $cachedAdminOrgIds = null;
+
     // Check if this user has the admin role in the given organization.
     public function isAdminOf(Organization|int $organization): bool
     {
         $orgId = $organization instanceof Organization ? $organization->id : $organization;
 
-        return $this->organizations()
-            ->where('organizations.id', $orgId)
-            ->wherePivot('role', OrgRole::Admin->value)
-            ->exists();
+        return $this->adminOrganizationIds()->contains($orgId);
     }
 
     // Check if this user belongs to the given organization in any role.
@@ -80,11 +80,15 @@ class User extends Authenticatable
             ->exists();
     }
 
-    // Return the IDs of all organizations where this user is an admin.
+    // Return the IDs of all organizations where this user is an admin (queried once per request).
     public function adminOrganizationIds(): Collection
     {
-        return $this->organizations()
-            ->wherePivot('role', OrgRole::Admin->value)
-            ->pluck('organizations.id');
+        if ($this->cachedAdminOrgIds === null) {
+            $this->cachedAdminOrgIds = $this->organizations()
+                ->wherePivot('role', OrgRole::Admin->value)
+                ->pluck('organizations.id');
+        }
+
+        return $this->cachedAdminOrgIds;
     }
 }

@@ -20,6 +20,7 @@ class DashboardController extends Controller
     {
         $user = $request->user();
         $adminOrgIds = $user->adminOrganizationIds();
+        $isOrgAdmin = $adminOrgIds->isNotEmpty();
 
         // Count all campus items currently marked available.
         $availableItemsCount = Item::where('status', ItemStatus::Available)->count();
@@ -47,6 +48,7 @@ class DashboardController extends Controller
 
         return view('dashboard', compact(
             'calendar',
+            'isOrgAdmin',
             'availableItemsCount',
             'pendingApprovalsCount',
             'activeBorrowingsCount',

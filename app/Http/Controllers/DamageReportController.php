@@ -43,6 +43,7 @@ class DamageReportController extends Controller
             ->get();
         $severities = DamageSeverity::cases();
         $statuses = DamageReportStatus::cases();
+        $preselectedItemId = $request->integer('item_id') ?: null;
 
         return view('damage-reports.index', compact(
             'reports',
@@ -50,6 +51,7 @@ class DamageReportController extends Controller
             'borrowRequests',
             'severities',
             'statuses',
+            'preselectedItemId',
         ));
     }
 

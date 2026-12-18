@@ -23,7 +23,7 @@
             </a>
 
             <div class="mt-10 w-full sm:max-w-md">
-                <x-tab-panel :title="config('app.name', 'Valto')" color="blue">
+                <x-tab-panel :title="$title" color="blue">
                     {{-- The band is blue like the tab, so labels and links are forced to white to stay readable. --}}
                     <div class="[&_a]:!text-white [&_label]:!text-white [&_span]:!text-white [&_ul]:!text-yellow-200 [&_.text-green-400]:!text-white">
                         {{ $slot }}

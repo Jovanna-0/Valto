@@ -1,4 +1,4 @@
-{{-- $isOrgAdmin is provided by a view composer in AppServiceProvider (no database logic in this view). --}}
+{{-- $isOrgAdmin and $navOrganizations are provided by a view composer in AppServiceProvider (no database logic in this view). --}}
 <nav x-data="{ open: false }" class="bg-white dark:bg-neutral-900 border-b border-gray-100 dark:border-neutral-800">
     <!-- Primary Navigation Menu -->
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -49,6 +49,20 @@
                     </x-slot>
 
                     <x-slot name="content">
+                        @if ($navOrganizations->isNotEmpty())
+                            <div class="px-4 py-2 border-b border-gray-200 dark:border-neutral-600">
+                                <div class="font-mono text-xs uppercase tracking-wider text-gray-400 dark:text-neutral-400">Organization</div>
+                                <div class="mt-1 space-y-1">
+                                    @foreach ($navOrganizations as $org)
+                                        <div class="flex items-center justify-between gap-2 text-xs text-gray-700 dark:text-gray-200">
+                                            <span class="truncate font-medium">{{ $org->name }}</span>
+                                            <span class="shrink-0 font-mono uppercase text-gray-500 dark:text-neutral-400">{{ ucfirst($org->pivot->role) }}</span>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endif
+
                         <x-dropdown-link :href="route('profile.edit')">
                             {{ __('Profile') }}
                         </x-dropdown-link>
@@ -106,6 +120,15 @@
             <div class="px-4">
                 <div class="font-medium text-base text-gray-800 dark:text-gray-200">{{ Auth::user()->name }}</div>
                 <div class="font-medium text-sm text-gray-500">{{ Auth::user()->email }}</div>
+                @if ($navOrganizations->isNotEmpty())
+                    <div class="mt-2 flex flex-wrap gap-2">
+                        @foreach ($navOrganizations as $org)
+                            <span class="rounded-full bg-gray-100 dark:bg-neutral-800 px-2.5 py-0.5 font-mono text-xs text-gray-600 dark:text-neutral-300">
+                                {{ $org->name }} &middot; {{ ucfirst($org->pivot->role) }}
+                            </span>
+                        @endforeach
+                    </div>
+                @endif
             </div>
 
             <div class="mt-3 space-y-1">

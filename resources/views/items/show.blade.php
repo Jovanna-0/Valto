@@ -9,6 +9,12 @@
     @php
         $pill = 'inline-flex items-center rounded-full bg-black/30 px-4 py-1.5 font-mono text-xs uppercase tracking-wider transition hover:bg-black/50';
         $input = 'mt-1 block w-full rounded-md border-neutral-700 bg-neutral-900 text-sm text-neutral-100 shadow-sm focus:border-white focus:ring-white';
+        $statusDot = [
+            'available' => 'bg-emerald-400',
+            'borrowed' => 'bg-blue-400',
+            'maintenance' => 'bg-yellow-400',
+            'damaged' => 'bg-red-500',
+        ];
     @endphp
 
     <div class="py-8">
@@ -20,7 +26,10 @@
                     <x-slot name="meta">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <span>Owned by {{ $item->organization->name }}</span>
-                            <span class="rounded-full border border-current px-2 py-0.5">{{ $item->status->label() }}</span>
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-neutral-900/85 px-2.5 py-0.5 text-white ring-1 ring-white/20">
+                                <span class="h-2 w-2 rounded-full {{ $statusDot[$item->status->value] ?? 'bg-neutral-400' }}"></span>
+                                {{ $item->status->label() }}
+                            </span>
                         </div>
                     </x-slot>
 
@@ -50,17 +59,18 @@
                                 <p class="mt-1 whitespace-pre-line font-mono text-xs leading-relaxed">{{ $item->description ?: 'No description.' }}</p>
                             </div>
 
-                            {{-- Edit / delete are only shown to the owning organization's admins (ItemPolicy). --}}
-                            @canany(['update', 'delete'], $item)
-                                <div class="flex gap-3 pt-2">
-                                    @can('update', $item)
-                                        <a href="{{ route('items.edit', $item) }}" class="{{ $pill }}">Edit</a>
-                                    @endcan
-                                    @can('delete', $item)
-                                        <button type="button" x-data="" x-on:click.prevent="$dispatch('open-modal', 'confirm-item-deletion')" class="{{ $pill }}">Delete</button>
-                                    @endcan
-                                </div>
-                            @endcanany
+                            {{-- Edit / delete are only shown to the owning organization's admins (ItemPolicy); any signed-in user can report damage. --}}
+                            <div class="flex flex-wrap gap-3 pt-2">
+                                @can('update', $item)
+                                    <a href="{{ route('items.edit', $item) }}" class="{{ $pill }}">Edit</a>
+                                @endcan
+                                @can('delete', $item)
+                                    <button type="button" x-data="" x-on:click.prevent="$dispatch('open-modal', 'confirm-item-deletion')" class="{{ $pill }}">Delete</button>
+                                @endcan
+                                @can('create', \App\Models\DamageReport::class)
+                                    <a href="{{ route('damage-reports.index', ['item_id' => $item->id]) }}" class="{{ $pill }}">Report damage</a>
+                                @endcan
+                            </div>
                         </div>
                     </div>
                 </x-tab-panel>

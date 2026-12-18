@@ -75,7 +75,17 @@
                         <p class="mt-1 text-sm">Try a different search or reset the filters.</p>
                     </div>
                 @else
-                    <div class="mt-12">
+                    <div class="mt-10 flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-neutral-400">
+                        <span>Tabs are color-coded by category &middot; click any tab to expand</span>
+                        <span class="flex flex-wrap items-center gap-3">
+                            <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-emerald-400"></span>Available</span>
+                            <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-blue-400"></span>Borrowed</span>
+                            <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-yellow-400"></span>Maintenance</span>
+                            <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-red-500"></span>Damaged</span>
+                        </span>
+                    </div>
+
+                    <div class="mt-4">
                         @foreach ($items as $item)
                             <x-item-tab :item="$item" :index="$loop->index" />
                         @endforeach
