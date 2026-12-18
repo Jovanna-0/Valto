@@ -2,8 +2,10 @@
 
 namespace App\Providers;
 
-use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\View;
+use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -24,5 +26,11 @@ class AppServiceProvider extends ServiceProvider
         if ($this->app->environment('production')) {
             URL::forceScheme('https');
         }
+
+        // The navigation bar needs to know if the user administers any organization.
+        // The database check lives here, so the Blade view only displays the result.
+        View::composer('layouts.navigation', function ($view) {
+            $view->with('isOrgAdmin', Auth::check() && Auth::user()->adminOrganizationIds()->isNotEmpty());
+        });
     }
 }
