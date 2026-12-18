@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Enums\OrgRole;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
@@ -27,10 +28,20 @@ class AppServiceProvider extends ServiceProvider
             URL::forceScheme('https');
         }
 
-        // The navigation bar needs to know if the user administers any organization.
-        // The database check lives here, so the Blade view only displays the result.
+        // Load the signed-in user's organizations once so the navbar can show their org/role and admin link.
         View::composer('layouts.navigation', function ($view) {
-            $view->with('isOrgAdmin', Auth::check() && Auth::user()->adminOrganizationIds()->isNotEmpty());
+            $navOrganizations = Auth::check()
+                ? Auth::user()->organizations()->orderBy('name')->get()
+                : collect();
+
+            $isOrgAdmin = $navOrganizations->contains(
+                fn ($org) => $org->pivot->role === OrgRole::Admin->value
+            );
+
+            $view->with([
+                'isOrgAdmin' => $isOrgAdmin,
+                'navOrganizations' => $navOrganizations,
+            ]);
         });
     }
 }

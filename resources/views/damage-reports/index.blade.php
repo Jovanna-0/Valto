@@ -15,8 +15,8 @@
     <div class="py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
 
-            {{-- Submit form. Hidden until "New report" is pressed, but opened automatically if there were validation errors. --}}
-            <div x-data="{ open: {{ $errors->any() ? 'true' : 'false' }} }">
+            {{-- Submit form. Hidden until "New report" is pressed, or opened automatically on validation errors / quick link from an item page. --}}
+            <div x-data="{ open: {{ ($errors->any() || $preselectedItemId) ? 'true' : 'false' }} }">
                 <x-tab-panel title="Report damage" color="red" band="neutral">
                     <div class="flex items-center justify-between gap-4">
                         <p class="font-mono text-xs text-neutral-400">Found something broken? Tell the owning organization.</p>
@@ -35,7 +35,7 @@
                                 <select id="item_id" name="item_id" required class="{{ $input }}">
                                     <option value="">Choose an item...</option>
                                     @foreach ($items as $item)
-                                        <option value="{{ $item->id }}" @selected((int) old('item_id') === $item->id)>{{ $item->name }} ({{ $item->organization->name }})</option>
+                                        <option value="{{ $item->id }}" @selected((int) old('item_id', $preselectedItemId) === $item->id)>{{ $item->name }} ({{ $item->organization->name }})</option>
                                     @endforeach
                                 </select>
                                 <x-input-error :messages="$errors->get('item_id')" class="mt-2" />

@@ -44,7 +44,11 @@
                                      :offset="($loop->index % 4) * 18">
                             <x-slot name="meta">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <span>{{ $borrowRequest->borrower->name }} ({{ $borrowRequest->borrowerOrganization->name }})</span>
+                                    <span>
+                                        {{ $borrowRequest->borrower->name }} ({{ $borrowRequest->borrowerOrganization->name }})
+                                        &middot;
+                                        {{ $borrowRequest->start_date->format('d M') }} &ndash; {{ $borrowRequest->end_date->format('d M Y') }}
+                                    </span>
                                     <span class="flex items-center gap-2">
                                         {{-- isOverdue() is computed on page load, never stored in the database. --}}
                                         @if ($borrowRequest->isOverdue())

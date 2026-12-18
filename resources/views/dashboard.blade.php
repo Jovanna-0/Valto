@@ -13,10 +13,12 @@
         ];
         $summary = [
             ['label' => 'Available items', 'color' => 'emerald', 'value' => $availableItemsCount, 'link' => route('items.index', ['status' => 'available'])],
-            ['label' => 'Pending approvals', 'color' => 'orange', 'value' => $pendingApprovalsCount, 'link' => route('borrow-requests.incoming', ['status' => 'pending'])],
-            ['label' => 'My active borrowings', 'color' => 'blue', 'value' => $activeBorrowingsCount, 'link' => route('borrow-requests.my', ['status' => 'borrowed'])],
-            ['label' => 'Open damage reports', 'color' => 'red', 'value' => $openDamageReportsCount, 'link' => route('damage-reports.index', ['status' => 'open'])],
         ];
+        if ($isOrgAdmin) {
+            $summary[] = ['label' => 'Pending approvals', 'color' => 'orange', 'value' => $pendingApprovalsCount, 'link' => route('borrow-requests.incoming', ['status' => 'pending'])];
+        }
+        $summary[] = ['label' => 'My active borrowings', 'color' => 'blue', 'value' => $activeBorrowingsCount, 'link' => route('borrow-requests.my', ['status' => 'borrowed'])];
+        $summary[] = ['label' => 'Open damage reports', 'color' => 'red', 'value' => $openDamageReportsCount, 'link' => route('damage-reports.index', ['status' => 'open'])];
     @endphp
 
     {{-- Alpine state for the booking details popup: "selected" is the list of bookings being shown. --}}
@@ -24,7 +26,7 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
             {{-- Summary cards: one colored tab each --}}
-            <div class="grid gap-6 pt-1 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="grid gap-6 pt-1 sm:grid-cols-2 {{ $isOrgAdmin ? 'lg:grid-cols-4' : 'lg:grid-cols-3' }}">
                 @foreach ($summary as $card)
                     <a href="{{ $card['link'] }}" class="block transition duration-200 hover:-translate-y-1">
                         <x-tab-panel :title="$card['label']" :color="$card['color']" :offset="($loop->index % 3) * 12">
