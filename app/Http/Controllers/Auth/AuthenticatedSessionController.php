@@ -42,6 +42,7 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerateToken();
 
-        return redirect('/');
+        // After logging out, send the user back to the login page.
+        return redirect()->route('login');
     }
 }
