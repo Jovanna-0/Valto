@@ -2,14 +2,14 @@
 
 namespace App\Enums;
 
-// Current physical status of a campus item.
+// item physical status
 enum ItemStatus : string{
     case Available = 'available';
     case Borrowed = 'borrowed';
     case Maintenance = 'maintenance';
     case Damaged = 'damaged';
 
-    // Return a readable label for Blade badges.
+    // label for badges
     public function label() : string{
         return match ($this) {
             self::Available => 'Available',

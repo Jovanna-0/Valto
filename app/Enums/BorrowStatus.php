@@ -2,7 +2,7 @@
 
 namespace App\Enums;
 
-// Status stages for a borrow request (overdue is computed dynamically, not stored here).
+// borrow request statuses (overdue is computed)
 enum BorrowStatus: string
 {
     case Pending = 'pending';
@@ -12,7 +12,7 @@ enum BorrowStatus: string
     case Borrowed = 'borrowed';
     case Returned = 'returned';
 
-    // Return a readable label for Blade badges.
+    // label for badges
     public function label(): string
     {
         return match ($this) {

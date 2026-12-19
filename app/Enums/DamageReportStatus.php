@@ -2,7 +2,7 @@
 
 namespace App\Enums;
 
-// Tracks whether a damage report is still open or has been fixed.
+// damage report status
 enum DamageReportStatus: string
 {
     case Open = 'open';

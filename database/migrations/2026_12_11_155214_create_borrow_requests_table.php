@@ -7,9 +7,6 @@ use App\Enums\BorrowStatus;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::create('borrow_requests', function (Blueprint $table) {
@@ -32,10 +29,6 @@ return new class extends Migration
             $table->index('borrower_organization_id');
         });
     }
-
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::dropIfExists('borrow_requests');

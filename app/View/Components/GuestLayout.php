@@ -11,9 +11,7 @@ class GuestLayout extends Component
         public string $title = 'Account',
     ) {}
 
-    /**
-     * Get the view / contents that represents the component.
-     */
+    // render guest layout view
     public function render(): View
     {
         return view('layouts.guest');

@@ -6,13 +6,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-// Campus organization such as HIMTI, KMBD, or TFISC.
+// student organization model
 class Organization extends Model
 {
-    // Columns that can be filled via create() or update().
+    // fillable columns
     protected $fillable = ['name', 'slug', 'description'];
 
-    // Members and admins who belong to this organization (includes their role on the pivot).
+    // org members and admins (with role)
     public function users(): BelongsToMany
     {
         return $this->belongsToMany(User::class)
@@ -20,13 +20,13 @@ class Organization extends Model
             ->withTimestamps();
     }
 
-    // Equipment owned by this organization.
+    // items owned by this org
     public function items(): HasMany
     {
         return $this->hasMany(Item::class);
     }
 
-    // Borrow requests submitted on behalf of this organization.
+    // requests made for this org
     public function borrowRequests(): HasMany
     {
         return $this->hasMany(BorrowRequest::class, 'borrower_organization_id');

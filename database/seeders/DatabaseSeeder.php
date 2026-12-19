@@ -18,7 +18,7 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        // 1. Campus Organizations
+        // organizations
         $himti = Organization::create([
             'name' => 'HIMTI',
             'slug' => 'himti',
@@ -37,7 +37,7 @@ class DatabaseSeeder extends Seeder
             'description' => 'Teach For Indonesia Student Community',
         ]);
 
-        // 2. Users (password for all accounts is "password")
+        // users (all passwords are "password")
         $himtiAdmin = User::factory()->create(['name' => 'HIMTI Admin', 'email' => 'admin@himti.test']);
         $himtiMember = User::factory()->create(['name' => 'HIMTI Member', 'email' => 'member@himti.test']);
         $kmbdAdmin = User::factory()->create(['name' => 'KMBD Admin', 'email' => 'admin@kmbd.test']);
@@ -45,7 +45,7 @@ class DatabaseSeeder extends Seeder
         $tfiscAdmin = User::factory()->create(['name' => 'TFISC Admin', 'email' => 'admin@tfisc.test']);
         $tfiscMember = User::factory()->create(['name' => 'TFISC Member', 'email' => 'member@tfisc.test']);
 
-        // 3. Attach Users to Organizations with Roles
+        // link users to orgs with roles
         $himti->users()->attach([
             $himtiAdmin->id => ['role' => OrgRole::Admin->value],
             $himtiMember->id => ['role' => OrgRole::Member->value],
@@ -54,7 +54,7 @@ class DatabaseSeeder extends Seeder
         $kmbd->users()->attach([
             $kmbdAdmin->id => ['role' => OrgRole::Admin->value],
             $kmbdMember->id => ['role' => OrgRole::Member->value],
-            // Multi-org test user: member of both HIMTI and kmbd
+            // belongs to both HIMTI and KMBD
             $himtiMember->id => ['role' => OrgRole::Member->value],
         ]);
 
@@ -63,7 +63,7 @@ class DatabaseSeeder extends Seeder
             $tfiscMember->id => ['role' => OrgRole::Member->value],
         ]);
 
-        // 4. Campus Equipment Items
+        // equipment items
         $paSystem = Item::create([
             'organization_id' => $himti->id,
             'name' => 'Portable PA Sound System',
@@ -144,8 +144,8 @@ class DatabaseSeeder extends Seeder
             'status' => ItemStatus::Damaged,
         ]);
 
-        // 5. Sample Borrow Requests
-        // Pending request (for testing Incoming Approvals)
+        // sample borrow requests
+        // pending request for incoming approvals
         BorrowRequest::create([
             'item_id' => $projector->id,
             'borrower_id' => $kmbdMember->id,
@@ -156,7 +156,7 @@ class DatabaseSeeder extends Seeder
             'status' => BorrowStatus::Pending,
         ]);
 
-        // Approved future request (for testing Date-Overlap Check)
+        // approved booking for overlap testing
         BorrowRequest::create([
             'item_id' => $paSystem->id,
             'borrower_id' => $tfiscMember->id,
@@ -168,7 +168,7 @@ class DatabaseSeeder extends Seeder
             'approved_by' => $himtiAdmin->id,
         ]);
 
-        // Borrowed & Overdue request (end_date was 2 days ago!)
+        // overdue borrowed item (ended 2 days ago)
         BorrowRequest::create([
             'item_id' => $walkieTalkies->id,
             'borrower_id' => $kmbdMember->id,
@@ -181,7 +181,7 @@ class DatabaseSeeder extends Seeder
             'picked_up_at' => now()->subDays(5),
         ]);
 
-        // Returned past request
+        // past returned request
         $returnedRequest = BorrowRequest::create([
             'item_id' => $backdropFrame->id,
             'borrower_id' => $himtiMember->id,
@@ -195,7 +195,7 @@ class DatabaseSeeder extends Seeder
             'returned_at' => now()->subDays(10),
         ]);
 
-        // 6. Sample Damage Reports
+        // sample damage reports
         DamageReport::create([
             'item_id' => $wirelessMics->id,
             'borrow_request_id' => $returnedRequest->id,
