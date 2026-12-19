@@ -12,10 +12,10 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-// Handles borrowing rules: date-overlap checks, approvals, handovers, and returns.
+// handles borrow rules and status updates
 class BorrowRequestService
 {
-    // Check if the requested dates overlap any approved or borrowed booking on this item.
+    // check if dates clash with an active or approved booking
     public function hasDateOverlap(Item $item, string $startDate, string $endDate, ?int $ignoreRequestId = null): bool
     {
         return $item->borrowRequests()
@@ -26,31 +26,31 @@ class BorrowRequestService
             ->exists();
     }
 
-    // Check item availability, org membership, and date conflicts, then save a pending request.
+    // validate rules and save a new pending request
     public function createRequest(User $borrower, Item $item, array $data): BorrowRequest
     {
-        // Block requests if the item is damaged or in maintenance.
+        // item must be bookable
         if (! $item->isBookable()) {
             throw ValidationException::withMessages([
                 'item' => 'This item is currently under maintenance or damaged and cannot be borrowed.',
             ]);
         }
 
-        // Make sure the borrower belongs to the organization they picked.
+        // user must belong to the chosen org
         if (! $borrower->isMemberOf((int) $data['borrower_organization_id'])) {
             throw ValidationException::withMessages([
                 'borrower_organization_id' => 'You must be a member of the selected organization.',
             ]);
         }
 
-        // Block the booking if the dates clash with an existing booking.
+        // block overlapping dates
         if ($this->hasDateOverlap($item, $data['start_date'], $data['end_date'])) {
             throw ValidationException::withMessages([
                 'start_date' => 'These dates overlap with an existing approved or active booking for this item.',
             ]);
         }
 
-        // Save the request as pending so the owning org admin can review it.
+        // save as pending for admin review
         return BorrowRequest::create([
             'item_id' => $item->id,
             'borrower_id' => $borrower->id,
@@ -62,29 +62,29 @@ class BorrowRequestService
         ]);
     }
 
-    // Approve a pending request inside a transaction so overlapping requests cannot both pass.
+    // approve request inside a transaction to avoid double-booking
     public function approve(BorrowRequest $borrowRequest, User $admin): BorrowRequest
     {
         return DB::transaction(function () use ($borrowRequest, $admin): BorrowRequest {
-            // Lock the item row while checking dates and updating status.
+            // lock item row during check
             $item = Item::whereKey($borrowRequest->item_id)->lockForUpdate()->firstOrFail();
             $borrowRequest->refresh();
 
-            // Only pending requests can be approved.
+            // must still be pending
             if ($borrowRequest->status !== BorrowStatus::Pending) {
                 throw ValidationException::withMessages([
                     'status' => 'Only pending requests can be approved.',
                 ]);
             }
 
-            // Re-check that the item has not been marked damaged or in maintenance since request time.
+            // re-check item status
             if (! $item->isBookable()) {
                 throw ValidationException::withMessages([
                     'item' => 'Cannot approve because this item is currently under maintenance or damaged.',
                 ]);
             }
 
-            // Re-check for date conflicts against bookings approved in the meantime.
+            // re-check date clashes
             if ($this->hasDateOverlap(
                 $item,
                 $borrowRequest->start_date->toDateString(),
@@ -96,7 +96,7 @@ class BorrowRequestService
                 ]);
             }
 
-            // Mark the request approved; item status stays unchanged until pickup.
+            // item stays available until pickup
             $borrowRequest->update([
                 'status' => BorrowStatus::Approved,
                 'approved_by' => $admin->id,
@@ -107,7 +107,7 @@ class BorrowRequestService
         });
     }
 
-    // Reject a pending request and save an optional reason.
+    // reject pending request
     public function reject(BorrowRequest $borrowRequest, User $admin, ?string $reason = null): BorrowRequest
     {
         if ($borrowRequest->status !== BorrowStatus::Pending) {
@@ -125,7 +125,7 @@ class BorrowRequestService
         return $borrowRequest;
     }
 
-    // Let the borrower cancel their own request while it is still pending.
+    // cancel own pending request
     public function cancel(BorrowRequest $borrowRequest): BorrowRequest
     {
         if ($borrowRequest->status !== BorrowStatus::Pending) {
@@ -141,11 +141,11 @@ class BorrowRequestService
         return $borrowRequest;
     }
 
-    // Hand over an approved item and mark both the request and item as borrowed.
+    // mark approved request as picked up
     public function markPickedUp(BorrowRequest $borrowRequest): BorrowRequest
     {
         return DB::transaction(function () use ($borrowRequest): BorrowRequest {
-            // Lock the item row to avoid handing the same item out twice.
+            // lock item row so it is not handed out twice
             $item = Item::whereKey($borrowRequest->item_id)->lockForUpdate()->firstOrFail();
             $borrowRequest->refresh();
 
@@ -155,14 +155,14 @@ class BorrowRequestService
                 ]);
             }
 
-            // Make sure the item is physically free and not damaged.
+            // item must be free and not damaged
             if (! $item->isBookable() || $item->status === ItemStatus::Borrowed) {
                 throw ValidationException::withMessages([
                     'item' => 'This item is not currently available for handover.',
                 ]);
             }
 
-            // Record pickup time and switch the item status to borrowed.
+            // mark both request and item as borrowed
             $borrowRequest->update([
                 'status' => BorrowStatus::Borrowed,
                 'picked_up_at' => now(),
@@ -176,7 +176,7 @@ class BorrowRequestService
         });
     }
 
-    // Close a borrowed request as returned and restore the item status if it has no open blocking damage.
+    // mark borrowed item returned and update item status
     public function confirmReturn(BorrowRequest $borrowRequest): BorrowRequest
     {
         return DB::transaction(function () use ($borrowRequest): BorrowRequest {
@@ -189,13 +189,13 @@ class BorrowRequestService
                 ]);
             }
 
-            // Mark the borrow request returned with the current timestamp.
+            // close request with return time
             $borrowRequest->update([
                 'status' => BorrowStatus::Returned,
                 'returned_at' => now(),
             ]);
 
-            // Check for any open moderate or severe damage reports before making the item available again.
+            // check open moderate/severe damage before restoring status
             $openBlockingReports = $item->damageReports()
                 ->where('status', DamageReportStatus::Open)
                 ->whereIn('severity', [DamageSeverity::Moderate, DamageSeverity::Severe])

@@ -12,12 +12,12 @@ use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-// Checks borrow request rules: date overlaps, status changes, cancellations, and admin permissions.
+// borrow workflow tests
 class BorrowRequestWorkflowTest extends TestCase
 {
     use RefreshDatabase;
 
-    // Members can book free dates on an item, including items owned by their own org.
+    // member can book free dates
     public function test_member_can_request_item_for_non_overlapping_dates(): void
     {
         $this->seed(DatabaseSeeder::class);
@@ -26,7 +26,7 @@ class BorrowRequestWorkflowTest extends TestCase
         $himtiMember = User::where('email', 'member@himti.test')->firstOrFail();
         $paSystem = Item::where('name', 'Portable PA Sound System')->firstOrFail();
 
-        // Seeded approved booking is +7 to +9 days, so +12 to +14 days is free.
+        // +12 to +14 is free (seeded booking is +7 to +9)
         $this->actingAs($himtiMember)
             ->post(route('borrow-requests.store', $paSystem), [
                 'borrower_organization_id' => $himti->id,
@@ -44,7 +44,7 @@ class BorrowRequestWorkflowTest extends TestCase
         ]);
     }
 
-    // Submitting dates that overlap an existing approved booking fails validation.
+    // overlapping dates are blocked
     public function test_overlapping_dates_with_approved_booking_are_blocked(): void
     {
         $this->seed(DatabaseSeeder::class);
@@ -53,7 +53,7 @@ class BorrowRequestWorkflowTest extends TestCase
         $kmbdMember = User::where('email', 'member@kmbd.test')->firstOrFail();
         $paSystem = Item::where('name', 'Portable PA Sound System')->firstOrFail();
 
-        // Days +8 to +10 clash with the seeded approved booking on days +7 to +9.
+        // clashes with seeded +7 to +9 booking
         $this->actingAs($kmbdMember)
             ->post(route('borrow-requests.store', $paSystem), [
                 'borrower_organization_id' => $kmbd->id,
@@ -64,7 +64,7 @@ class BorrowRequestWorkflowTest extends TestCase
             ->assertSessionHasErrors('start_date');
     }
 
-    // Damaged or under-maintenance items cannot be requested.
+    // damaged or maintenance items cannot be requested
     public function test_damaged_or_maintenance_item_cannot_be_requested(): void
     {
         $this->seed(DatabaseSeeder::class);
@@ -83,7 +83,7 @@ class BorrowRequestWorkflowTest extends TestCase
             ->assertSessionHasErrors('item');
     }
 
-    // When two pending requests overlap, approving the first blocks approving the second.
+    // approving first request blocks overlapping second one
     public function test_approving_second_overlapping_pending_request_is_blocked(): void
     {
         $this->seed(DatabaseSeeder::class);
@@ -95,7 +95,7 @@ class BorrowRequestWorkflowTest extends TestCase
         $tfiscMember = User::where('email', 'member@tfisc.test')->firstOrFail();
         $projector = Item::where('name', 'Epson HD Projector')->firstOrFail();
 
-        // Create two overlapping pending requests on the same projector.
+        // two overlapping pending requests
         $req1 = BorrowRequest::create([
             'item_id' => $projector->id,
             'borrower_id' => $kmbdMember->id,
@@ -116,7 +116,7 @@ class BorrowRequestWorkflowTest extends TestCase
             'status' => BorrowStatus::Pending,
         ]);
 
-        // First approval works; second approval is blocked because dates now clash.
+        // first passes, second fails overlap check
         $this->actingAs($himtiAdmin)->patch(route('borrow-requests.approve', $req1))->assertSessionHas('success');
         $this->actingAs($himtiAdmin)->patch(route('borrow-requests.approve', $req2))->assertSessionHasErrors('start_date');
 
@@ -124,7 +124,7 @@ class BorrowRequestWorkflowTest extends TestCase
         $this->assertSame(BorrowStatus::Pending, $req2->fresh()->status);
     }
 
-    // Members and admins of other organizations get 403 on approval and handover actions.
+    // non-owning users get 403 on admin actions
     public function test_unauthorized_users_cannot_approve_or_manage_requests(): void
     {
         $this->seed(DatabaseSeeder::class);
@@ -140,7 +140,7 @@ class BorrowRequestWorkflowTest extends TestCase
         $this->actingAs($kmbdAdmin)->patch(route('borrow-requests.return', $pending))->assertForbidden();
     }
 
-    // Walks through approve, pickup, and return while checking item status at each step.
+    // full lifecycle: approve -> pickup -> return
     public function test_full_borrow_lifecycle_updates_request_and_item_statuses(): void
     {
         $this->seed(DatabaseSeeder::class);
@@ -149,25 +149,25 @@ class BorrowRequestWorkflowTest extends TestCase
         $pending = BorrowRequest::where('status', BorrowStatus::Pending)->firstOrFail();
         $item = $pending->item;
 
-        // Step 1: approve sets the request to approved while the item stays available.
+        // approve keeps item available
         $this->actingAs($himtiAdmin)->patch(route('borrow-requests.approve', $pending))->assertSessionHas('success');
         $this->assertSame(BorrowStatus::Approved, $pending->fresh()->status);
         $this->assertSame(ItemStatus::Available, $item->fresh()->status);
 
-        // Step 2: pickup sets both the request and item to borrowed.
+        // pickup marks request and item borrowed
         $this->actingAs($himtiAdmin)->patch(route('borrow-requests.pickup', $pending))->assertSessionHas('success');
         $this->assertSame(BorrowStatus::Borrowed, $pending->fresh()->status);
         $this->assertNotNull($pending->fresh()->picked_up_at);
         $this->assertSame(ItemStatus::Borrowed, $item->fresh()->status);
 
-        // Step 3: return closes the request and makes the item available again.
+        // return makes item available again
         $this->actingAs($himtiAdmin)->patch(route('borrow-requests.return', $pending))->assertSessionHas('success');
         $this->assertSame(BorrowStatus::Returned, $pending->fresh()->status);
         $this->assertNotNull($pending->fresh()->returned_at);
         $this->assertSame(ItemStatus::Available, $item->fresh()->status);
     }
 
-    // Only the person who submitted a pending request can cancel it.
+    // only requester can cancel pending request
     public function test_borrower_can_cancel_own_pending_request_and_admin_can_reject(): void
     {
         $this->seed(DatabaseSeeder::class);
@@ -176,10 +176,10 @@ class BorrowRequestWorkflowTest extends TestCase
         $tfiscMember = User::where('email', 'member@tfisc.test')->firstOrFail();
         $pending = BorrowRequest::where('status', BorrowStatus::Pending)->firstOrFail();
 
-        // A different user cannot cancel someone else's request.
+        // other user gets 403
         $this->actingAs($tfiscMember)->patch(route('borrow-requests.cancel', $pending))->assertForbidden();
 
-        // The original borrower can cancel while status is still pending.
+        // requester can cancel while pending
         $this->actingAs($kmbdMember)->patch(route('borrow-requests.cancel', $pending))->assertSessionHas('success');
         $this->assertSame(BorrowStatus::Cancelled, $pending->fresh()->status);
     }

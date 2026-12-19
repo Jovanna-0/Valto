@@ -2,7 +2,7 @@
 
 namespace App\Enums;
 
-// User roles inside a campus organization.
+// organization roles
 enum OrgRole : string{
     case Admin = 'admin';
     case Member = 'member';

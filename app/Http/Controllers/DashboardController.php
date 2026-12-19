@@ -12,35 +12,35 @@ use App\Services\BookingCalendarService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
-// Loads the four summary card counts and the booking calendar shown on the dashboard page.
+// dashboard summary counts and calendar
 class DashboardController extends Controller
 {
-    // GET /dashboard: count available items, pending approvals, active borrowings, and open damage reports.
+    // GET /dashboard
     public function index(Request $request, BookingCalendarService $calendarService): View
     {
         $user = $request->user();
         $adminOrgIds = $user->adminOrganizationIds();
         $isOrgAdmin = $adminOrgIds->isNotEmpty();
 
-        // Count all campus items currently marked available.
+        // available items count
         $availableItemsCount = Item::where('status', ItemStatus::Available)->count();
 
-        // Count pending requests waiting on organizations this user administers (0 for regular members).
+        // pending requests for orgs this user admins
         $pendingApprovalsCount = $adminOrgIds->isEmpty()
             ? 0
             : BorrowRequest::where('status', BorrowStatus::Pending)
                 ->whereHas('item', fn ($q) => $q->whereIn('organization_id', $adminOrgIds))
                 ->count();
 
-        // Count items currently out on loan to this user.
+        // user's active loans
         $activeBorrowingsCount = BorrowRequest::where('borrower_id', $user->id)
             ->where('status', BorrowStatus::Borrowed)
             ->count();
 
-        // Count all unresolved damage reports across the catalog.
+        // open damage reports count
         $openDamageReportsCount = DamageReport::where('status', DamageReportStatus::Open)->count();
 
-        // Build the month calendar of approved and borrowed items (?month=2026-12 picks the month).
+        // build month calendar grid
         $calendar = $calendarService->build(
             $calendarService->resolveMonth($request->input('month')),
             $user

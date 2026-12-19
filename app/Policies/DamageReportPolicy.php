@@ -5,22 +5,22 @@ namespace App\Policies;
 use App\Models\DamageReport;
 use App\Models\User;
 
-// Permission checks for viewing, submitting, and resolving damage reports.
+// damage report permissions
 class DamageReportPolicy
 {
-    // Any signed-in user can view the damage report list.
+    // anyone logged in can view reports
     public function viewAny(User $user): bool
     {
         return true;
     }
 
-    // Any member or admin of an organization can submit a damage report.
+    // any org member can file a report
     public function create(User $user): bool
     {
         return $user->organizations()->exists();
     }
 
-    // Only an admin of the item's owning organization can mark a damage report resolved.
+    // owning org admin only
     public function resolve(User $user, DamageReport $damageReport): bool
     {
         return $user->isAdminOf($damageReport->item->organization_id);

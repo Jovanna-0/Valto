@@ -15,26 +15,26 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
-// Connects damage report routes to DamageReportService and DamageReportPolicy.
+// damage report list, submission, and resolution
 class DamageReportController extends Controller
 {
     public function __construct(
         private readonly DamageReportService $damageReportService,
     ) {}
 
-    // GET /damage-reports: show the report form and the list of open and resolved reports.
+    // GET /damage-reports
     public function index(Request $request): View
     {
         Gate::authorize('viewAny', DamageReport::class);
 
-        // Load reports with related item, borrow record, reporter, and resolver.
+        // load reports with relations
         $reports = DamageReport::with(['item.organization', 'borrowRequest', 'reporter', 'resolver'])
             ->when($request->input('status'), fn ($q, $status) => $q->where('status', $status))
             ->latest()
             ->paginate(15)
             ->withQueryString();
 
-        // Load dropdown options for the report form and status filter.
+        // dropdown options for the form
         $items = Item::with('organization')->orderBy('name')->get();
         $borrowRequests = BorrowRequest::with(['item', 'borrowerOrganization'])
             ->whereIn('status', [BorrowStatus::Borrowed, BorrowStatus::Returned])
@@ -55,12 +55,12 @@ class DamageReportController extends Controller
         ));
     }
 
-    // POST /damage-reports: validate input, save the report, and warn if upcoming bookings are affected.
+    // POST /damage-reports
     public function store(Request $request): RedirectResponse
     {
         Gate::authorize('create', DamageReport::class);
 
-        // Validate form fields; photo is capped at 3 MB for Vercel's upload limit.
+        // max 3 MB photo for vercel upload limit
         $validated = $request->validate([
             'item_id' => ['required', 'integer', 'exists:items,id'],
             'borrow_request_id' => ['nullable', 'integer', 'exists:borrow_requests,id'],
@@ -69,7 +69,7 @@ class DamageReportController extends Controller
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
         ]);
 
-        // Save the report, upload the photo, and update item status if needed.
+        // save report and update item status
         $report = $this->damageReportService->createReport(
             $request->user(),
             $validated,
@@ -80,7 +80,7 @@ class DamageReportController extends Controller
             ->route('damage-reports.index')
             ->with('success', 'Damage report submitted.');
 
-        // Flash a warning if moderate or severe damage affects future approved bookings.
+        // warn if moderate/severe damage affects upcoming bookings
         if ($report->severity->blocksBorrowing()) {
             $affectedCount = $report->item->borrowRequests()
                 ->where('status', BorrowStatus::Approved)
@@ -98,7 +98,7 @@ class DamageReportController extends Controller
         return $redirect;
     }
 
-    // PATCH /damage-reports/{damageReport}/resolve: owning org admin marks a report as fixed.
+    // PATCH /damage-reports/{damageReport}/resolve
     public function resolve(Request $request, DamageReport $damageReport): RedirectResponse
     {
         Gate::authorize('resolve', $damageReport);

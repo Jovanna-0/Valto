@@ -14,16 +14,16 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
-// Handles the campus item catalog: listing, viewing, adding, editing, and deleting items.
+// item catalog and CRUD
 class ItemController extends Controller
 {
-    // GET /items: list campus items with optional search and filters.
+    // GET /items
     public function index(Request $request): View
     {
-        // Start with items and load each item's owning organization.
+        // eager load owning org
         $query = Item::with('organization');
 
-        // Match the search term against name, description, or location (case-insensitive on Postgres and SQLite).
+        // case-insensitive search on name, description, location
         if ($search = trim((string) $request->input('q', ''))) {
             $pattern = '%'.strtolower($search).'%';
             $query->where(function ($q) use ($pattern) {
@@ -33,7 +33,7 @@ class ItemController extends Controller
             });
         }
 
-        // Apply dropdown filters when selected.
+        // apply dropdown filters
         if ($category = $request->input('category')) {
             $query->where('category', $category);
         }
@@ -46,7 +46,7 @@ class ItemController extends Controller
             $query->where('organization_id', $organizationId);
         }
 
-        // Fetch paginated results and the filter dropdown options.
+        // paginate items and load filter options
         $items = $query->latest()->paginate(12)->withQueryString();
         $categories = Item::query()->distinct()->orderBy('category')->pluck('category');
         $organizations = Organization::orderBy('name')->get();
@@ -55,13 +55,13 @@ class ItemController extends Controller
         return view('items.index', compact('items', 'categories', 'organizations', 'statuses'));
     }
 
-    // GET /items/create: show the form to add a new item.
+    // GET /items/create
     public function create(Request $request): View
     {
-        // Only org admins can open this page.
+        // org admins only
         Gate::authorize('create', Item::class);
 
-        // Load only the organizations where this user is an admin.
+        // orgs where user is admin
         $organizations = $request->user()
             ->organizations()
             ->wherePivot('role', OrgRole::Admin->value)
@@ -71,12 +71,12 @@ class ItemController extends Controller
         return view('items.create', compact('organizations'));
     }
 
-    // POST /items: save a new item to the catalog.
+    // POST /items
     public function store(Request $request): RedirectResponse
     {
         Gate::authorize('create', Item::class);
 
-        // Validate form fields; photo is capped at 3 MB for Vercel's upload limit.
+        // max 3 MB photo for vercel upload limit
         $validated = $request->validate([
             'organization_id' => ['required', 'integer', 'exists:organizations,id'],
             'name' => ['required', 'string', 'max:255'],
@@ -87,16 +87,16 @@ class ItemController extends Controller
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
         ]);
 
-        // Make sure the user is actually an admin of the chosen organization.
+        // verify admin of chosen org
         abort_unless($request->user()->isAdminOf($validated['organization_id']), 403);
 
-        // Upload the item photo to Supabase Storage if one was attached.
+        // upload photo to s3 if given
         $photoPath = null;
         if ($request->hasFile('photo')) {
             $photoPath = Storage::disk('s3')->putFile('items', $request->file('photo'));
         }
 
-        // Create the item with an initial status of available.
+        // save new item as available
         $item = Item::create([
             'organization_id' => $validated['organization_id'],
             'name' => $validated['name'],
@@ -113,12 +113,12 @@ class ItemController extends Controller
             ->with('success', 'Item added to the catalog.');
     }
 
-    // GET /items/{item}: show item details, booked dates, and the borrow form.
+    // GET /items/{item}
     public function show(Request $request, Item $item): View
     {
         $item->load('organization');
 
-        // Get active or upcoming bookings so borrowers can see taken dates.
+        // upcoming approved/borrowed dates
         $bookedRequests = $item->borrowRequests()
             ->with('borrowerOrganization')
             ->whereIn('status', [BorrowStatus::Approved, BorrowStatus::Borrowed])
@@ -126,7 +126,7 @@ class ItemController extends Controller
             ->orderBy('start_date')
             ->get();
 
-        // Load the user's organizations for the borrow form dropdown.
+        // user orgs for borrow dropdown
         $userOrganizations = $request->user()
             ->organizations()
             ->orderBy('name')
@@ -135,10 +135,10 @@ class ItemController extends Controller
         return view('items.show', compact('item', 'bookedRequests', 'userOrganizations'));
     }
 
-    // GET /items/{item}/edit: show the edit form for an item.
+    // GET /items/{item}/edit
     public function edit(Item $item): View
     {
-        // Only the owning organization's admin can edit this item.
+        // owning org admin only
         Gate::authorize('update', $item);
 
         $statuses = ItemStatus::cases();
@@ -146,12 +146,12 @@ class ItemController extends Controller
         return view('items.edit', compact('item', 'statuses'));
     }
 
-    // PUT/PATCH /items/{item}: update an existing item.
+    // PUT/PATCH /items/{item}
     public function update(Request $request, Item $item): RedirectResponse
     {
         Gate::authorize('update', $item);
 
-        // Validate updated item fields and optional new photo.
+        // validate updated fields and optional photo
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'category' => ['required', 'string', 'max:100'],
@@ -164,7 +164,7 @@ class ItemController extends Controller
 
         $data = collect($validated)->except('photo')->all();
 
-        // Upload the new photo first, then remove the old file from storage.
+        // upload new photo and delete old one
         if ($request->hasFile('photo')) {
             $newPath = Storage::disk('s3')->putFile('items', $request->file('photo'));
             if ($item->photo_path) {
@@ -173,7 +173,7 @@ class ItemController extends Controller
             $data['photo_path'] = $newPath;
         }
 
-        // Save the changes and go back to the item page.
+        // save changes
         $item->update($data);
 
         return redirect()
@@ -181,17 +181,17 @@ class ItemController extends Controller
             ->with('success', 'Item updated successfully.');
     }
 
-    // DELETE /items/{item}: remove an item from the catalog.
+    // DELETE /items/{item}
     public function destroy(Item $item): RedirectResponse
     {
         Gate::authorize('delete', $item);
 
-        // Stop deletion while the item is still out on loan.
+        // block delete while item is borrowed
         if ($item->borrowRequests()->where('status', BorrowStatus::Borrowed)->exists()) {
             return back()->with('error', 'Cannot delete an item that is currently borrowed.');
         }
 
-        // Clean up the stored photo before deleting the database record.
+        // delete photo from s3 first
         if ($item->photo_path) {
             Storage::disk('s3')->delete($item->photo_path);
         }

@@ -12,12 +12,12 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
-// Checks item creation, editing, deletion, S3 photo handling, and admin permissions.
+// item CRUD and photo tests
 class ItemManagementTest extends TestCase
 {
     use RefreshDatabase;
 
-    // Org admins can add items to their own organization with a photo upload.
+    // admin can create item with photo
     public function test_org_admin_can_create_item_with_s3_photo(): void
     {
         $this->seed(DatabaseSeeder::class);
@@ -43,7 +43,7 @@ class ItemManagementTest extends TestCase
         Storage::disk('s3')->assertExists($item->photo_path);
     }
 
-    // An admin from one org cannot create an item under a different org.
+    // admin cannot add item for another org
     public function test_org_admin_cannot_create_item_for_another_organization(): void
     {
         $this->seed(DatabaseSeeder::class);
@@ -60,7 +60,7 @@ class ItemManagementTest extends TestCase
             ->assertForbidden();
     }
 
-    // Regular members are blocked from creating, editing, or deleting items.
+    // member cannot create, edit, or delete items
     public function test_regular_member_cannot_create_update_or_delete_items(): void
     {
         $this->seed(DatabaseSeeder::class);
@@ -84,7 +84,7 @@ class ItemManagementTest extends TestCase
             ->assertForbidden();
     }
 
-    // Uploading a new photo replaces the stored file and removes the old one.
+    // updating photo deletes old file
     public function test_owning_admin_can_update_item_and_replace_photo(): void
     {
         $this->seed(DatabaseSeeder::class);
@@ -111,7 +111,7 @@ class ItemManagementTest extends TestCase
         Storage::disk('s3')->assertExists($item->photo_path);
     }
 
-    // Items that are currently borrowed cannot be deleted.
+    // cannot delete borrowed item
     public function test_owning_admin_cannot_delete_currently_borrowed_item(): void
     {
         $this->seed(DatabaseSeeder::class);

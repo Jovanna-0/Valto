@@ -5,34 +5,34 @@ namespace App\Policies;
 use App\Models\Item;
 use App\Models\User;
 
-// Permission checks for campus catalog items.
+// item permissions
 class ItemPolicy
 {
-    // Any signed-in user can view the catalog list.
+    // anyone logged in can browse
     public function viewAny(User $user): bool
     {
         return true;
     }
 
-    // Any signed-in user can open an item detail page.
+    // anyone logged in can view an item
     public function view(User $user, Item $item): bool
     {
         return true;
     }
 
-    // Only users who administer at least one organization can add new items.
+    // any org admin can add items
     public function create(User $user): bool
     {
         return $user->adminOrganizationIds()->isNotEmpty();
     }
 
-    // Only an admin of the organization that owns the item can edit it.
+    // owning org admin only
     public function update(User $user, Item $item): bool
     {
         return $user->isAdminOf($item->organization_id);
     }
 
-    // Only an admin of the organization that owns the item can delete it.
+    // owning org admin only
     public function delete(User $user, Item $item): bool
     {
         return $user->isAdminOf($item->organization_id);

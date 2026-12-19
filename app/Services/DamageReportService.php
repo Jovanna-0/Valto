@@ -16,10 +16,10 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
-// Handles creating and resolving damage reports, photo uploads, and item status changes.
+// handles damage reports, photos, and item status updates
 class DamageReportService
 {
-    // Save a damage report, upload any photo to Supabase Storage, and block the item if damage is moderate or severe.
+    // save report, upload photo, and block item if moderate/severe
     public function createReport(User $reporter, array $data, ?UploadedFile $photo = null): DamageReport
     {
         $itemId = (int) $data['item_id'];
@@ -27,7 +27,7 @@ class DamageReportService
             ? (int) $data['borrow_request_id']
             : null;
 
-        // If a borrow record was selected, verify it belongs to the same item.
+        // linked borrow record must match the item
         if ($borrowRequestId !== null) {
             $belongsToItem = BorrowRequest::whereKey($borrowRequestId)
                 ->where('item_id', $itemId)
@@ -40,17 +40,17 @@ class DamageReportService
             }
         }
 
-        // Convert string severity into the DamageSeverity enum.
+        // convert string to enum
         $severity = $data['severity'] instanceof DamageSeverity
             ? $data['severity']
             : DamageSeverity::from($data['severity']);
 
-        // Upload damage photo to Supabase Storage if attached.
+        // upload photo to s3 if given
         $photoPath = $photo ? Storage::disk('s3')->putFile('damage-reports', $photo) : null;
 
         try {
             return DB::transaction(function () use ($reporter, $itemId, $borrowRequestId, $severity, $data, $photoPath): DamageReport {
-                // Lock the item row before saving the report and changing its status.
+                // lock item row before updating status
                 $item = Item::whereKey($itemId)->lockForUpdate()->firstOrFail();
 
                 $report = DamageReport::create([
@@ -63,7 +63,7 @@ class DamageReportService
                     'status' => DamageReportStatus::Open,
                 ]);
 
-                // Block borrowing on moderate or severe damage; never downgrade damaged to maintenance.
+                // block item on moderate/severe; do not downgrade damaged
                 if ($severity === DamageSeverity::Severe) {
                     $item->update(['status' => ItemStatus::Damaged]);
                 } elseif ($severity === DamageSeverity::Moderate && $item->status !== ItemStatus::Damaged) {
@@ -73,7 +73,7 @@ class DamageReportService
                 return $report;
             });
         } catch (Throwable $e) {
-            // Remove the uploaded photo if the database transaction failed.
+            // delete uploaded photo if db save failed
             if ($photoPath) {
                 Storage::disk('s3')->delete($photoPath);
             }
@@ -82,21 +82,21 @@ class DamageReportService
         }
     }
 
-    // Mark an open report resolved and restore item status only when no other blocking reports remain.
+    // resolve report and restore item if no other blocking reports stay open
     public function resolveReport(DamageReport $damageReport, User $admin, ?string $resolutionNotes = null): DamageReport
     {
         return DB::transaction(function () use ($damageReport, $admin, $resolutionNotes): DamageReport {
             $item = Item::whereKey($damageReport->item_id)->lockForUpdate()->firstOrFail();
             $damageReport->refresh();
 
-            // Stop if this report was already closed.
+            // skip if already resolved
             if ($damageReport->status !== DamageReportStatus::Open) {
                 throw ValidationException::withMessages([
                     'status' => 'This damage report is already resolved.',
                 ]);
             }
 
-            // Save who resolved the report, when it was fixed, and any repair notes.
+            // save resolver and notes
             $damageReport->update([
                 'status' => DamageReportStatus::Resolved,
                 'resolution_notes' => $resolutionNotes,
@@ -104,13 +104,13 @@ class DamageReportService
                 'resolved_at' => now(),
             ]);
 
-            // Check if any other open moderate or severe reports still exist for this item.
+            // check remaining open blocking reports
             $remainingBlockingSeverities = $item->damageReports()
                 ->where('status', DamageReportStatus::Open)
                 ->whereIn('severity', [DamageSeverity::Moderate, DamageSeverity::Severe])
                 ->pluck('severity');
 
-            // Update item status based on the worst remaining issue or active loan.
+            // set status from worst remaining issue or active loan
             if ($remainingBlockingSeverities->contains(DamageSeverity::Severe)) {
                 $item->update(['status' => ItemStatus::Damaged]);
             } elseif ($remainingBlockingSeverities->contains(DamageSeverity::Moderate)) {

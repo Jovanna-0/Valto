@@ -10,25 +10,21 @@ use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
+    // register services
     public function register(): void
     {
         //
     }
 
-    /**
-     * Bootstrap any application services.
-     */
+    // boot app settings
     public function boot(): void
     {
-        // Force HTTPS links/assets in production (Vercel) to avoid mixed-content errors.
+        // force https on vercel production
         if ($this->app->environment('production')) {
             URL::forceScheme('https');
         }
 
-        // Load the signed-in user's organizations once so the navbar can show their org/role and admin link.
+        // pass user orgs and admin flag to navbar
         View::composer('layouts.navigation', function ($view) {
             $navOrganizations = Auth::check()
                 ? Auth::user()->organizations()->orderBy('name')->get()

@@ -16,10 +16,10 @@ use Illuminate\Validation\Rules;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
-// Handles user sign-up and links each new account to a campus organization.
+// user registration and org attachment
 class RegisteredUserController extends Controller
 {
-    // GET /register: load organizations for the dropdown and show the registration page.
+    // GET /register
     public function create(): View
     {
         $organizations = Organization::orderBy('name')->get();
@@ -27,14 +27,10 @@ class RegisteredUserController extends Controller
         return view('auth.register', compact('organizations'));
     }
 
-    /**
-     * POST /register: validate sign-up input, create the user, and join them to their selected org.
-     *
-     * @throws ValidationException
-     */
+    // POST /register
     public function store(Request $request): RedirectResponse
     {
-        // Validate account fields and make sure the selected organization exists.
+        // validate signup fields
         $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
@@ -42,7 +38,7 @@ class RegisteredUserController extends Controller
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
         ]);
 
-        // Create the user and attach them as a member in one transaction so both succeed or fail together.
+        // create user and attach as member in one transaction
         $user = DB::transaction(function () use ($request): User {
             $user = User::create([
                 'name' => $request->name,
@@ -57,7 +53,7 @@ class RegisteredUserController extends Controller
             return $user;
         });
 
-        // Fire Laravel's registered event, sign the user in, and open the dashboard.
+        // log user in and go to dashboard
         event(new Registered($user));
 
         Auth::login($user);

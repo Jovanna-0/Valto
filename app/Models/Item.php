@@ -8,10 +8,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
 
-// Single reusable equipment item or set listed in the shared catalog.
+// campus equipment item model
 class Item extends Model
 {
-    // Columns that can be filled via create() or update().
+    // fillable columns
     protected $fillable = [
         'organization_id',
         'name',
@@ -23,7 +23,7 @@ class Item extends Model
         'status',
     ];
 
-    // Convert the status string in PostgreSQL to the ItemStatus enum automatically.
+    // cast status to enum
     protected function casts(): array
     {
         return [
@@ -31,31 +31,31 @@ class Item extends Model
         ];
     }
 
-    // Organization that owns this item.
+    // owning organization
     public function organization(): BelongsTo
     {
         return $this->belongsTo(Organization::class);
     }
 
-    // All borrow requests ever made for this item.
+    // item's borrow requests
     public function borrowRequests(): HasMany
     {
         return $this->hasMany(BorrowRequest::class);
     }
 
-    // All damage reports filed for this item.
+    // item's damage reports
     public function damageReports(): HasMany
     {
         return $this->hasMany(DamageReport::class);
     }
 
-    // Build the public Supabase Storage URL for the item's photo, or null if none exists.
+    // public s3 url for item photo
     public function photoUrl(): ?string
     {
         return $this->photo_path ? Storage::disk('s3')->url($this->photo_path) : null;
     }
 
-    // Items in maintenance or damaged state cannot be booked until repaired.
+    // false if maintenance or damaged
     public function isBookable(): bool
     {
         return ! in_array($this->status, [ItemStatus::Maintenance, ItemStatus::Damaged], true);

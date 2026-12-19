@@ -14,12 +14,12 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
-// Checks damage reporting, photo uploads, item blocking rules, and admin resolution.
+// damage report workflow tests
 class DamageReportWorkflowTest extends TestCase
 {
     use RefreshDatabase;
 
-    // Minor damage stores the uploaded photo and leaves the item available.
+    // minor damage keeps item available
     public function test_minor_damage_uploads_photo_and_keeps_item_available(): void
     {
         $this->seed(DatabaseSeeder::class);
@@ -42,7 +42,7 @@ class DamageReportWorkflowTest extends TestCase
         $this->assertSame(ItemStatus::Available, $projector->fresh()->status);
     }
 
-    // Moderate damage puts the item in maintenance and warns if future approved bookings exist.
+    // moderate damage sets maintenance and flashes warning
     public function test_moderate_damage_flips_item_to_maintenance_and_warns_about_upcoming_bookings(): void
     {
         $this->seed(DatabaseSeeder::class);
@@ -63,7 +63,7 @@ class DamageReportWorkflowTest extends TestCase
         $this->assertSame(ItemStatus::Maintenance, $paSystem->fresh()->status);
     }
 
-    // An item stays blocked until every open moderate or severe report on it is resolved.
+    // item stays blocked until all blocking reports are resolved
     public function test_severe_and_moderate_multi_report_resolution_keeps_item_blocked_until_all_resolved(): void
     {
         $this->seed(DatabaseSeeder::class);
@@ -72,7 +72,7 @@ class DamageReportWorkflowTest extends TestCase
         $kmbdAdmin = User::where('email', 'admin@kmbd.test')->firstOrFail();
         $projector = Item::where('name', 'Epson HD Projector')->firstOrFail();
 
-        // File both a moderate and a severe report on the same projector.
+        // add moderate and severe reports
         $this->actingAs($himtiAdmin)->post(route('damage-reports.store'), [
             'item_id' => $projector->id,
             'severity' => DamageSeverity::Moderate->value,
@@ -92,17 +92,17 @@ class DamageReportWorkflowTest extends TestCase
         $moderateReport = DamageReport::where('item_id', $projector->id)
             ->where('severity', DamageSeverity::Moderate)->firstOrFail();
 
-        // Admins from other organizations cannot resolve HIMTI's report.
+        // other org admin cannot resolve
         $this->actingAs($kmbdAdmin)->patch(route('damage-reports.resolve', $severeReport))->assertForbidden();
 
-        // Resolving the severe report leaves the moderate one open, so status drops to maintenance.
+        // resolving severe drops status to maintenance
         $this->actingAs($himtiAdmin)->patch(route('damage-reports.resolve', $severeReport), [
             'resolution_notes' => 'Replaced lamp.',
         ])->assertSessionHas('success');
         $this->assertSame(DamageReportStatus::Resolved, $severeReport->fresh()->status);
         $this->assertSame(ItemStatus::Maintenance, $projector->fresh()->status);
 
-        // Resolving the remaining moderate report makes the projector available again.
+        // resolving moderate restores available status
         $this->actingAs($himtiAdmin)->patch(route('damage-reports.resolve', $moderateReport), [
             'resolution_notes' => 'Fixed HDMI port.',
         ])->assertSessionHas('success');
